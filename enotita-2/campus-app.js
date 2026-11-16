@@ -51,6 +51,11 @@ function buildGraph() {
 }
 
 const { nodes, edges } = buildGraph();
+let coffeeStartNode = null;
+let coffeeStopNodes = new Set();
+let coffeeRuns = new Map();
+let allOrdersTour = null;
+let nearestTour = null;
 
 function formatNumber(number, decimals = 2) {
   return number.toLocaleString("el-GR", {
@@ -101,7 +106,7 @@ edges.forEach((edge) => {
   ]);
 });
 
-function findRoute(startNode, targetNode) {
+function runDijkstra(startNode, targetNode = null) {
   const distances = new Map(nodes.map((node) => [node, Infinity]));
   const previous = new Map();
   const pending = new Set(nodes);
@@ -133,15 +138,17 @@ function findRoute(startNode, targetNode) {
     });
   }
 
-  if (distances.get(targetNode) === Infinity) {
-    return { distance: Infinity, steps: [] };
-  }
+  return { distances, previous };
+}
+
+function reconstructSteps(paths, startNode, targetNode) {
+  if (paths.distances.get(targetNode) === Infinity) return [];
 
   const steps = [];
   let current = targetNode;
   while (current !== startNode) {
-    const predecessor = previous.get(current);
-    if (!predecessor) return { distance: Infinity, steps: [] };
+    const predecessor = paths.previous.get(current);
+    if (!predecessor) return [];
     steps.unshift({
       from: predecessor.node,
       to: current,
@@ -150,8 +157,15 @@ function findRoute(startNode, targetNode) {
     });
     current = predecessor.node;
   }
+  return steps;
+}
 
-  return { distance: distances.get(targetNode), steps };
+function findRoute(startNode, targetNode) {
+  const paths = runDijkstra(startNode, targetNode);
+  if (paths.distances.get(targetNode) === Infinity) {
+    return { distance: Infinity, steps: [] };
+  }
+  return { distance: paths.distances.get(targetNode), steps: reconstructSteps(paths, startNode, targetNode) };
 }
 
 function boundsFor(coordinates) {
@@ -271,22 +285,44 @@ const arrowLayer = new ol.layer.Vector({
   }),
 });
 
+const allOrdersSource = new ol.source.Vector();
+const nearestSource = new ol.source.Vector();
+const allOrdersLayer = new ol.layer.Vector({
+  source: allOrdersSource,
+  style: new ol.style.Style({
+    stroke: new ol.style.Stroke({ color: "#16a34a", width: 7 }),
+  }),
+});
+const nearestLayer = new ol.layer.Vector({
+  source: nearestSource,
+  style: new ol.style.Style({
+    stroke: new ol.style.Stroke({ color: "#f97316", width: 5, lineDash: [8, 6] }),
+  }),
+});
+
 const nodeLayer = new ol.layer.Vector({
   source: new ol.source.Vector({ features: nodeFeatures }),
-  style: (feature) => new ol.style.Style({
-    image: new ol.style.Circle({
-      radius: 10,
-      fill: new ol.style.Fill({ color: "#fff" }),
-      stroke: new ol.style.Stroke({ color: "#1d4ed8", width: 2.5 }),
-    }),
-    text: new ol.style.Text({
-      text: feature.get("node").letter,
-      font: "700 12px system-ui, sans-serif",
-      fill: new ol.style.Fill({ color: "#153e9c" }),
-      textAlign: "center",
-      textBaseline: "middle",
-    }),
-  }),
+  style: (feature) => {
+    const node = feature.get("node");
+    const isStart = node === coffeeStartNode;
+    const isStop = coffeeStopNodes.has(node);
+    const fillColor = isStart ? "#2563eb" : isStop ? "#16a34a" : "#fff";
+    const textColor = isStart || isStop ? "#fff" : "#153e9c";
+    return new ol.style.Style({
+      image: new ol.style.Circle({
+        radius: 10,
+        fill: new ol.style.Fill({ color: fillColor }),
+        stroke: new ol.style.Stroke({ color: isStart ? "#1e3a8a" : isStop ? "#166534" : "#1d4ed8", width: 2.5 }),
+      }),
+      text: new ol.style.Text({
+        text: node.letter,
+        font: "700 12px system-ui, sans-serif",
+        fill: new ol.style.Fill({ color: textColor }),
+        textAlign: "center",
+        textBaseline: "middle",
+      }),
+    });
+  },
 });
 
 const routeSource = new ol.source.Vector();
@@ -299,7 +335,7 @@ const routeLayer = new ol.layer.Vector({
 
 const map = new ol.Map({
   target: "map",
-  layers: [buildingLayer, roadLayer, arrowLayer, nodeLayer, routeLayer],
+  layers: [buildingLayer, roadLayer, arrowLayer, allOrdersLayer, nearestLayer, nodeLayer, routeLayer],
   view: new ol.View({
     projection,
     center: ol.extent.getCenter(mapExtent),
@@ -339,3 +375,267 @@ function updateRoute() {
 fromSelect.addEventListener("change", updateRoute);
 toSelect.addEventListener("change", updateRoute);
 updateRoute();
+
+const coffeeStartSelect = document.getElementById("coffee-start");
+const coffeeStopOptions = document.getElementById("coffee-stop-options");
+const coffeeSummary = document.getElementById("coffee-summary");
+const coffeeMessage = document.getElementById("coffee-message");
+const allOrdersRow = document.getElementById("all-orders-row");
+const nearestRow = document.getElementById("nearest-row");
+const distanceTable = document.getElementById("coffee-distance-table");
+const stopCheckboxes = [];
+
+nodes.forEach((node) => {
+  const startOption = document.createElement("option");
+  startOption.value = node.letter;
+  startOption.textContent = node.letter;
+  coffeeStartSelect.append(startOption);
+
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.value = node.letter;
+  checkbox.id = `coffee-stop-${node.letter}`;
+  checkbox.checked = ["Θ", "Α", "Λ"].includes(node.letter);
+  checkbox.addEventListener("change", updateCoffeeSelection);
+
+  const label = document.createElement("label");
+  label.htmlFor = checkbox.id;
+  label.append(checkbox, document.createTextNode(node.letter));
+  coffeeStopOptions.append(label);
+  stopCheckboxes.push(checkbox);
+});
+
+coffeeStartSelect.value = nodes.some((node) => node.letter === "Μ") ? "Μ" : nodes[0].letter;
+
+function factorial(number) {
+  let result = 1;
+  for (let value = 2; value <= number; value += 1) result *= value;
+  return result;
+}
+
+function updateTourRow(row, label, order, length, tried, elapsed) {
+  const cells = [label, order, length, tried, elapsed].map((value) => {
+    const cell = document.createElement("td");
+    cell.textContent = value;
+    return cell;
+  });
+  row.replaceChildren(...cells);
+}
+
+function updateDistanceTable(points) {
+  const head = document.createElement("thead");
+  const headingRow = document.createElement("tr");
+  const corner = document.createElement("th");
+  corner.textContent = "Από / Προς";
+  headingRow.append(corner);
+  points.forEach((node) => {
+    const heading = document.createElement("th");
+    heading.textContent = node.letter;
+    heading.scope = "col";
+    headingRow.append(heading);
+  });
+  head.append(headingRow);
+
+  const body = document.createElement("tbody");
+  points.forEach((fromNode) => {
+    const row = document.createElement("tr");
+    const heading = document.createElement("th");
+    heading.textContent = fromNode.letter;
+    heading.scope = "row";
+    row.append(heading);
+    const paths = coffeeRuns.get(fromNode);
+    points.forEach((toNode) => {
+      const cell = document.createElement("td");
+      const value = paths.distances.get(toNode);
+      cell.textContent = Number.isFinite(value) ? formatNumber(value, 1) : "∞";
+      row.append(cell);
+    });
+    body.append(row);
+  });
+
+  distanceTable.replaceChildren(head, body);
+}
+
+function updateCoffeeComparison() {
+  const comparison = document.getElementById("coffee-comparison");
+  if (!allOrdersTour || !nearestTour) {
+    comparison.textContent = "Εκτέλεσε και τις δύο μεθόδους για να συγκρίνεις τους γύρους.";
+    return;
+  }
+
+  const difference = nearestTour.distance - allOrdersTour.distance;
+  const percentage = allOrdersTour.distance === 0
+    ? 0
+    : difference / allOrdersTour.distance * 100;
+  comparison.textContent = `Ο γύρος του πλησιέστερου γείτονα είναι ${formatNumber(difference, 1)} m (${formatNumber(percentage, 1)}%) μακρύτερος από τον συντομότερο.`;
+}
+
+function updateCoffeeSelection() {
+  coffeeStartNode = nodes.find((node) => node.letter === coffeeStartSelect.value);
+  stopCheckboxes.forEach((checkbox) => {
+    const isStart = checkbox.value === coffeeStartNode.letter;
+    checkbox.disabled = isStart;
+    if (isStart) checkbox.checked = false;
+  });
+  coffeeStopNodes = new Set(
+    stopCheckboxes
+      .filter((checkbox) => checkbox.checked)
+      .map((checkbox) => nodes.find((node) => node.letter === checkbox.value))
+  );
+  const stops = nodes.filter((node) => coffeeStopNodes.has(node));
+  const points = [coffeeStartNode, ...stops];
+  coffeeRuns = new Map(points.map((node) => [node, runDijkstra(node)]));
+
+  allOrdersTour = null;
+  nearestTour = null;
+  allOrdersSource.clear();
+  nearestSource.clear();
+  coffeeMessage.textContent = "";
+  updateTourRow(allOrdersRow, "Όλες οι σειρές", "—", "—", "—", "—");
+  updateTourRow(nearestRow, "Πλησιέστερος γείτονας", "—", "—", "—", "—");
+  updateCoffeeComparison();
+  coffeeSummary.textContent = `${stops.length} στάσεις · ${formatNumber(factorial(stops.length), 0)} δυνατές σειρές`;
+  updateDistanceTable(points);
+  nodeLayer.changed();
+}
+
+function drawTour(source, tour) {
+  source.clear();
+  if (!tour || !Number.isFinite(tour.distance)) return;
+
+  for (let index = 1; index < tour.order.length; index += 1) {
+    const fromNode = tour.order[index - 1];
+    const toNode = tour.order[index];
+    const paths = coffeeRuns.get(fromNode);
+    const steps = reconstructSteps(paths, fromNode, toNode);
+    steps.forEach((step) => {
+      const coordinates = step.reversed ? [...step.edge.simeia].reverse() : step.edge.simeia;
+      source.addFeature(new ol.Feature({
+        geometry: new ol.geom.LineString(coordinates),
+      }));
+    });
+  }
+}
+
+function tourOrderLabel(order) {
+  return order.map((node) => node.letter).join(" → ");
+}
+
+function runAllOrders() {
+  const stops = nodes.filter((node) => coffeeStopNodes.has(node));
+  const possibilities = factorial(stops.length);
+  if (stops.length > 10) {
+    allOrdersTour = null;
+    allOrdersSource.clear();
+    coffeeMessage.textContent = `Δεν εκτελείται: ${formatNumber(possibilities, 0)} δυνατές σειρές είναι πάρα πολλές.`;
+    updateTourRow(allOrdersRow, "Όλες οι σειρές", "Παραλείφθηκε — πάρα πολλές", "—", "0", "—");
+    updateCoffeeComparison();
+    return;
+  }
+
+  const startTime = performance.now();
+  let bestOrder = null;
+  let bestDistance = Infinity;
+  let tested = 0;
+  const currentOrder = [];
+  const remaining = new Set(stops);
+
+  function tryOrders() {
+    if (remaining.size === 0) {
+      tested += 1;
+      const order = [coffeeStartNode, ...currentOrder, coffeeStartNode];
+      let totalDistance = 0;
+      for (let index = 1; index < order.length; index += 1) {
+        const legDistance = coffeeRuns.get(order[index - 1]).distances.get(order[index]);
+        if (legDistance === Infinity) return;
+        totalDistance += legDistance;
+      }
+      if (totalDistance < bestDistance) {
+        bestDistance = totalDistance;
+        bestOrder = order;
+      }
+      return;
+    }
+
+    for (const stop of stops) {
+      if (!remaining.has(stop)) continue;
+      remaining.delete(stop);
+      currentOrder.push(stop);
+      tryOrders();
+      currentOrder.pop();
+      remaining.add(stop);
+    }
+  }
+
+  tryOrders();
+  const elapsed = performance.now() - startTime;
+  allOrdersTour = bestOrder ? { order: bestOrder, distance: bestDistance, elapsed } : null;
+  drawTour(allOrdersSource, allOrdersTour);
+  updateTourRow(
+    allOrdersRow,
+    "Όλες οι σειρές",
+    allOrdersTour ? tourOrderLabel(allOrdersTour.order) : "Δεν υπάρχει κλειστός γύρος",
+    allOrdersTour ? formatNumber(allOrdersTour.distance, 1) : "∞",
+    formatNumber(tested, 0),
+    `${formatNumber(elapsed, 2)} ms`
+  );
+  coffeeMessage.textContent = "";
+  updateCoffeeComparison();
+}
+
+function runNearestNeighbor() {
+  const startTime = performance.now();
+  const remaining = new Set(coffeeStopNodes);
+  const order = [coffeeStartNode];
+  let current = coffeeStartNode;
+  let totalDistance = 0;
+  let possible = true;
+
+  while (remaining.size) {
+    let nearest = null;
+    let nearestDistance = Infinity;
+    remaining.forEach((stop) => {
+      const candidateDistance = coffeeRuns.get(current).distances.get(stop);
+      if (candidateDistance < nearestDistance) {
+        nearest = stop;
+        nearestDistance = candidateDistance;
+      }
+    });
+    if (!nearest) {
+      possible = false;
+      break;
+    }
+    totalDistance += nearestDistance;
+    current = nearest;
+    order.push(current);
+    remaining.delete(current);
+  }
+
+  if (possible) {
+    const returnDistance = coffeeRuns.get(current).distances.get(coffeeStartNode);
+    if (returnDistance === Infinity) {
+      possible = false;
+    } else {
+      totalDistance += returnDistance;
+      order.push(coffeeStartNode);
+    }
+  }
+
+  const elapsed = performance.now() - startTime;
+  nearestTour = possible ? { order, distance: totalDistance, elapsed } : null;
+  drawTour(nearestSource, nearestTour);
+  updateTourRow(
+    nearestRow,
+    "Πλησιέστερος γείτονας",
+    nearestTour ? tourOrderLabel(nearestTour.order) : "Δεν υπάρχει κλειστός γύρος",
+    nearestTour ? formatNumber(nearestTour.distance, 1) : "∞",
+    "1 (ευρετική)",
+    `${formatNumber(elapsed, 2)} ms`
+  );
+  updateCoffeeComparison();
+}
+
+coffeeStartSelect.addEventListener("change", updateCoffeeSelection);
+document.getElementById("all-orders").addEventListener("click", runAllOrders);
+document.getElementById("nearest-neighbor").addEventListener("click", runNearestNeighbor);
+updateCoffeeSelection();

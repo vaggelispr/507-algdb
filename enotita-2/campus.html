@@ -38,6 +38,28 @@
     select { min-width: 7rem; padding: 0.5rem; border: 1px solid #aebbd0; border-radius: 0.35rem; font: inherit; }
     #route-result { flex: 1 1 18rem; margin: 0 0 0.45rem; line-height: 1.5; }
 
+    .coffee-panel {
+      padding: 1rem;
+      margin: 1rem 0;
+      border: 1px solid #d5deea;
+      border-radius: 0.75rem;
+      background: #fff;
+    }
+
+    .coffee-panel h2 { margin: 0 0 1rem; }
+    .coffee-controls { display: grid; grid-template-columns: minmax(7rem, 0.55fr) minmax(14rem, 1.3fr) minmax(14rem, 1.3fr) minmax(12rem, 1fr); align-items: start; gap: 1rem; }
+    .coffee-controls > label { display: grid; gap: 0.35rem; font-weight: 650; }
+    #coffee-stops { min-width: 0; margin: 0; padding: 0; border: 0; }
+    #coffee-stops legend { margin-bottom: 0.35rem; font-weight: 650; }
+    #coffee-stop-options { display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; }
+    #coffee-stop-options label { display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 500; }
+    .coffee-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .coffee-actions button { padding: 0.55rem 0.75rem; border: 0; border-radius: 0.35rem; color: #fff; background: #2457a7; font: inherit; cursor: pointer; }
+    .coffee-actions button:hover { background: #173f82; }
+    #coffee-summary, #coffee-message { margin: 0; line-height: 1.5; }
+    #coffee-summary { align-self: center; }
+    #coffee-message { color: #9a3412; }
+
     #map {
       width: 100%;
       height: min(65vh, 650px);
@@ -49,6 +71,7 @@
 
     .tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 1.5rem; }
     .table-wrap { overflow-x: auto; border: 1px solid #d5deea; border-radius: 0.6rem; background: #fff; }
+    .data-section { margin: 1.5rem 0; }
     table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     th, td { padding: 0.55rem 0.7rem; border-bottom: 1px solid #e5eaf1; text-align: left; white-space: nowrap; }
     th { background: #edf2f8; font-size: 0.9rem; }
@@ -57,6 +80,11 @@
     @media (max-width: 600px) {
       body { padding: 1rem; }
       #map { min-height: 340px; }
+      .coffee-controls { grid-template-columns: 1fr; }
+    }
+
+    @media (min-width: 601px) and (max-width: 900px) {
+      .coffee-controls { grid-template-columns: minmax(7rem, 0.6fr) minmax(15rem, 1.4fr); }
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js" defer></script>
@@ -77,7 +105,47 @@
       <p id="route-result" role="status" aria-live="polite"></p>
     </section>
 
+    <section class="coffee-panel" aria-labelledby="coffee-title">
+      <h2 id="coffee-title">Μοίρασε καφέδες</h2>
+      <div class="coffee-controls">
+        <label for="coffee-start">Αφετηρία
+          <select id="coffee-start"></select>
+        </label>
+        <fieldset id="coffee-stops">
+          <legend>Στάσεις</legend>
+          <div id="coffee-stop-options"></div>
+        </fieldset>
+        <div class="coffee-actions">
+          <button id="all-orders" type="button">Όλες οι σειρές</button>
+          <button id="nearest-neighbor" type="button">Πλησιέστερος γείτονας</button>
+        </div>
+        <p id="coffee-summary" role="status" aria-live="polite"></p>
+      </div>
+      <p id="coffee-message" role="status" aria-live="polite"></p>
+    </section>
+
     <div id="map" role="img" aria-label="Χάρτης δρόμων, κτηρίων και επιλεγμένης διαδρομής"></div>
+
+    <section class="data-section">
+      <h2>Γύροι</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Μέθοδος</th><th>Σειρά στάσεων</th><th>Μήκος (m)</th><th>Σειρές που δοκιμάστηκαν</th><th>Χρόνος (ms)</th></tr></thead>
+          <tbody>
+            <tr id="all-orders-row"><td>Όλες οι σειρές</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr id="nearest-row"><td>Πλησιέστερος γείτονας</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p id="coffee-comparison">Εκτέλεσε και τις δύο μεθόδους για να συγκρίνεις τους γύρους.</p>
+    </section>
+
+    <section class="data-section">
+      <h2>Πίνακας αποστάσεων (m)</h2>
+      <div class="table-wrap">
+        <table id="coffee-distance-table"></table>
+      </div>
+    </section>
 
     <div class="tables">
       <section>
