@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Διαδρομές στο campus</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.6.1/ol.css">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fa;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { margin: 0; padding: 2rem clamp(1rem, 4vw, 3.5rem); }
+
+    main { max-width: 1200px; margin: 0 auto; }
+
+    h1 { margin: 0 0 1rem; font-size: clamp(1.6rem, 3vw, 2.2rem); }
+    h2 { margin: 2rem 0 0.75rem; font-size: 1.25rem; }
+
+    .route-panel {
+      display: flex;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      border: 1px solid #d5deea;
+      border-radius: 0.75rem;
+      background: #fff;
+    }
+
+    .route-panel label { display: grid; gap: 0.35rem; font-weight: 650; }
+    select { min-width: 7rem; padding: 0.5rem; border: 1px solid #aebbd0; border-radius: 0.35rem; font: inherit; }
+    #route-result { flex: 1 1 18rem; margin: 0 0 0.45rem; line-height: 1.5; }
+
+    #map {
+      width: 100%;
+      height: min(65vh, 650px);
+      min-height: 380px;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.75rem;
+      background: #fff;
+    }
+
+    .tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); gap: 1.5rem; }
+    .table-wrap { overflow-x: auto; border: 1px solid #d5deea; border-radius: 0.6rem; background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 0.55rem 0.7rem; border-bottom: 1px solid #e5eaf1; text-align: left; white-space: nowrap; }
+    th { background: #edf2f8; font-size: 0.9rem; }
+    tbody tr:last-child td { border-bottom: 0; }
+
+    @media (max-width: 600px) {
+      body { padding: 1rem; }
+      #map { min-height: 340px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js" defer></script>
+  <script src="campus.js" defer></script>
+  <script src="campus-app.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Διαδρομές στο campus</h1>
+    <section class="route-panel" aria-label="Επιλογή διαδρομής">
+      <strong>Επέλεξε διαδρομή</strong>
+      <label for="from-node">Από
+        <select id="from-node"></select>
+      </label>
+      <label for="to-node">Προς
+        <select id="to-node"></select>
+      </label>
+      <p id="route-result" role="status" aria-live="polite"></p>
+    </section>
+
+    <div id="map" role="img" aria-label="Χάρτης δρόμων, κτηρίων και επιλεγμένης διαδρομής"></div>
+
+    <div class="tables">
+      <section>
+        <h2>Κόμβοι</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Γράμμα</th><th>X</th><th>Y</th><th>Ακμές που ξεκινούν</th></tr></thead>
+            <tbody id="nodes-table"></tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2>Ακμές</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Κωδικός</th><th>Οδός</th><th>Από</th><th>Προς</th><th>Μήκος (m)</th><th>Μονόδρομος</th></tr></thead>
+            <tbody id="edges-table"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
