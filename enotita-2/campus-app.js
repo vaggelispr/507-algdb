@@ -247,6 +247,23 @@ const cafeMapLayer = new ol.layer.Vector({
   source: cafeMapSource,
   style: (feature) => {
     const node = feature.get("node");
+    const highlightColor = feature.get("highlightColor");
+    if (highlightColor) {
+      return [new ol.style.Style({
+        image: new ol.style.Circle({
+          radius: 16,
+          fill: new ol.style.Fill({ color: highlightColor }),
+          stroke: new ol.style.Stroke({ color: "#fff", width: 3 }),
+        }),
+        text: new ol.style.Text({
+          text: node.letter,
+          font: "700 14px system-ui, sans-serif",
+          fill: new ol.style.Fill({ color: "#fff" }),
+          textAlign: "center",
+          textBaseline: "middle",
+        }),
+      })];
+    }
     const colors = feature.get("colors");
     return colors.map((color, index) => {
       const isCenter = index === colors.length - 1;
@@ -268,13 +285,14 @@ const cafeMapLayer = new ol.layer.Vector({
   },
 });
 
-function showCafeNodes(colorsByNode) {
+function showCafeNodes(colorsByNode, highlightsByNode = new Map()) {
   cafeMapSource.clear();
   colorsByNode.forEach((colors, node) => {
     cafeMapSource.addFeature(new ol.Feature({
       geometry: new ol.geom.Point(node.coordinate),
       node,
       colors: Array.isArray(colors) ? colors : [colors],
+      highlightColor: highlightsByNode.get(node),
     }));
   });
 }
@@ -495,6 +513,7 @@ toSelect.addEventListener("change", updateRoute);
 updateRoute();
 
 document.getElementById("find-cafe").addEventListener("click", () => {
+  document.getElementById("second-cafe-message").textContent = "";
   const scores = singleCafeScores();
   fillCafeTable(document.getElementById("cafe-locations"), scores);
 
@@ -516,6 +535,8 @@ document.getElementById("find-second-cafe").addEventListener("click", () => {
 
   const existingCafe = nodes.find((node) => node.letter === "Μ");
   const secondCafe = scores[0].cafeNode;
+  document.getElementById("second-cafe-message").textContent =
+    `Προτεινόμενη θέση για το νέο κυλικείο: κόμβος ${secondCafe.letter}.`;
   const assignedCafes = new Map();
   nodes.forEach((node) => {
     assignedCafes.set(
@@ -525,7 +546,10 @@ document.getElementById("find-second-cafe").addEventListener("click", () => {
         : "#9333ea"
     );
   });
-  showCafeNodes(assignedCafes);
+  showCafeNodes(assignedCafes, new Map([
+    [existingCafe, "#dc2626"],
+    [secondCafe, "#16a34a"],
+  ]));
 });
 
 const coffeeStartSelect = document.getElementById("coffee-start");

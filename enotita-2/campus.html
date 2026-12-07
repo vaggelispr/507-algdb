@@ -67,6 +67,10 @@
     .cafe-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
     .cafe-actions button { padding: 0.55rem 0.75rem; border: 0; border-radius: 0.35rem; color: #fff; background: #2457a7; font: inherit; cursor: pointer; }
     .cafe-actions button:hover { background: #173f82; }
+    .cafe-legend { display: flex; flex-wrap: wrap; gap: 0.6rem 1.25rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+    .cafe-legend li { display: flex; align-items: center; gap: 0.45rem; }
+    .cafe-legend-swatch { width: 0.9rem; height: 0.9rem; flex: 0 0 auto; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #64748b; }
+    #second-cafe-message { margin: 0 0 1rem; font-weight: 700; line-height: 1.5; }
     .cafe-panel .tables { margin-top: 1rem; }
     #two-opt-message { flex-basis: 100%; margin: 0; line-height: 1.5; }
     #coffee-summary, #coffee-message { margin: 0; line-height: 1.5; }
@@ -145,7 +149,14 @@
         <button id="find-cafe" type="button">Πού ανοίγω κυλικείο;</button>
         <button id="find-second-cafe" type="button">Κράτα το Μ, βρες δεύτερο</button>
       </div>
-      <p>Στον χάρτη: πράσινο για τον μικρότερο μέσο όρο, μοβ για τη μικρότερη χειρότερη απόσταση και πορτοκαλί για το σημερινό κυλικείο στο Μ. Με δύο κυλικεία, κάθε κόμβος χρωματίζεται ανάλογα με το κυλικείο που τον εξυπηρετεί.</p>
+      <ul class="cafe-legend" aria-label="Υπόμνημα χρωμάτων κυλικείων">
+        <li><span class="cafe-legend-swatch" style="background:#dc2626" aria-hidden="true"></span>Υφιστάμενο κυλικείο Μ</li>
+        <li><span class="cafe-legend-swatch" style="background:#16a34a" aria-hidden="true"></span>Προτεινόμενη θέση δεύτερου κυλικείου</li>
+        <li><span class="cafe-legend-swatch" style="background:#f97316" aria-hidden="true"></span>Κόμβοι που εξυπηρετούνται από το Μ</li>
+        <li><span class="cafe-legend-swatch" style="background:#9333ea" aria-hidden="true"></span>Κόμβοι που εξυπηρετούνται από το δεύτερο κυλικείο</li>
+      </ul>
+      <p>Όταν βρίσκεις ένα κυλικείο, ο χάρτης δείχνει με πράσινο τη θέση με τον μικρότερο μέσο όρο, με μοβ τη θέση με τη μικρότερη χειρότερη απόσταση και με πορτοκαλί το σημερινό κυλικείο στο Μ.</p>
+      <p id="second-cafe-message" role="status" aria-live="polite"></p>
       <div class="tables">
         <section>
           <h2>Θέσεις για το κυλικείο</h2>
