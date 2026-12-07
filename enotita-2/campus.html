@@ -56,6 +56,18 @@
     .coffee-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .coffee-actions button { padding: 0.55rem 0.75rem; border: 0; border-radius: 0.35rem; color: #fff; background: #2457a7; font: inherit; cursor: pointer; }
     .coffee-actions button:hover { background: #173f82; }
+    .cafe-panel {
+      padding: 1rem;
+      margin: 1rem 0;
+      border: 1px solid #d5deea;
+      border-radius: 0.75rem;
+      background: #fff;
+    }
+    .cafe-panel h2 { margin: 0 0 1rem; }
+    .cafe-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .cafe-actions button { padding: 0.55rem 0.75rem; border: 0; border-radius: 0.35rem; color: #fff; background: #2457a7; font: inherit; cursor: pointer; }
+    .cafe-actions button:hover { background: #173f82; }
+    .cafe-panel .tables { margin-top: 1rem; }
     #two-opt-message { flex-basis: 100%; margin: 0; line-height: 1.5; }
     #coffee-summary, #coffee-message { margin: 0; line-height: 1.5; }
     #coffee-summary { align-self: center; }
@@ -125,6 +137,35 @@
         <p id="coffee-summary" role="status" aria-live="polite"></p>
       </div>
       <p id="coffee-message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="cafe-panel" aria-labelledby="cafe-title">
+      <h2 id="cafe-title">Πού ανοίγω κυλικείο;</h2>
+      <div class="cafe-actions">
+        <button id="find-cafe" type="button">Πού ανοίγω κυλικείο;</button>
+        <button id="find-second-cafe" type="button">Κράτα το Μ, βρες δεύτερο</button>
+      </div>
+      <p>Στον χάρτη: πράσινο για τον μικρότερο μέσο όρο, μοβ για τη μικρότερη χειρότερη απόσταση και πορτοκαλί για το σημερινό κυλικείο στο Μ. Με δύο κυλικεία, κάθε κόμβος χρωματίζεται ανάλογα με το κυλικείο που τον εξυπηρετεί.</p>
+      <div class="tables">
+        <section>
+          <h2>Θέσεις για το κυλικείο</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Θέση</th><th>Μέσος όρος (m)</th><th>Χειρότερη απόσταση (m)</th><th>Από ποιον κόμβο</th></tr></thead>
+              <tbody id="cafe-locations"></tbody>
+            </table>
+          </div>
+        </section>
+        <section>
+          <h2>Δεύτερο κυλικείο με το Μ σταθερό</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Υποψήφιο δεύτερο</th><th>Μέσος όρος (m)</th><th>Χειρότερη απόσταση (m)</th><th>Από ποιον κόμβο</th></tr></thead>
+              <tbody id="second-cafe-locations"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </section>
 
     <div id="map" role="img" aria-label="Χάρτης δρόμων, κτηρίων και επιλεγμένης διαδρομής"></div>

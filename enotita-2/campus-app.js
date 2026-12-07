@@ -176,6 +176,109 @@ function findRoute(startNode, targetNode) {
   return { distance: paths.distances.get(targetNode), steps: reconstructSteps(paths, startNode, targetNode) };
 }
 
+const campusDistances = new Map(
+  nodes.map((fromNode) => [
+    fromNode,
+    runDijkstra(fromNode).distances,
+  ])
+);
+
+function calculateCafeScore(distances, divisor = distances.size) {
+  let total = 0;
+  let worstDistance = -Infinity;
+  let worstNode = null;
+  distances.forEach((value, node) => {
+    total += value;
+    if (value > worstDistance) {
+      worstDistance = value;
+      worstNode = node;
+    }
+  });
+  return {
+    average: total / divisor,
+    worstDistance,
+    worstNode,
+  };
+}
+
+function cafeDistanceTo(fromNode, cafeNode) {
+  return campusDistances.get(fromNode).get(cafeNode);
+}
+
+function singleCafeScores() {
+  return nodes.map((cafeNode) => {
+    const distances = new Map(
+      nodes
+        .filter((node) => node !== cafeNode)
+        .map((node) => [node, cafeDistanceTo(node, cafeNode)])
+    );
+    return { cafeNode, ...calculateCafeScore(distances) };
+  }).sort((first, second) => first.average - second.average);
+}
+
+function secondCafeScores() {
+  const existingCafe = nodes.find((node) => node.letter === "Μ");
+  return nodes
+    .filter((node) => node !== existingCafe)
+    .map((secondCafe) => {
+      const distances = new Map(nodes.map((node) => [
+        node,
+        Math.min(cafeDistanceTo(node, existingCafe), cafeDistanceTo(node, secondCafe)),
+      ]));
+      return { cafeNode: secondCafe, ...calculateCafeScore(distances, 11) };
+    })
+    .sort((first, second) => first.average - second.average);
+}
+
+function fillCafeTable(tableBody, scores) {
+  tableBody.replaceChildren();
+  scores.forEach(({ cafeNode, average, worstDistance, worstNode }) => {
+    addTableRow(tableBody, [
+      cafeNode.letter,
+      formatOneDecimal(average),
+      formatOneDecimal(worstDistance),
+      worstNode.letter,
+    ]);
+  });
+}
+
+const cafeMapSource = new ol.source.Vector();
+const cafeMapLayer = new ol.layer.Vector({
+  source: cafeMapSource,
+  style: (feature) => {
+    const node = feature.get("node");
+    const colors = feature.get("colors");
+    return colors.map((color, index) => {
+      const isCenter = index === colors.length - 1;
+      return new ol.style.Style({
+        image: new ol.style.Circle({
+          radius: 9 + (colors.length - index - 1) * 4,
+          fill: new ol.style.Fill({ color: isCenter ? color : "#fff" }),
+          stroke: new ol.style.Stroke({ color: isCenter ? "#fff" : color, width: 3 }),
+        }),
+        text: isCenter ? new ol.style.Text({
+          text: node.letter,
+          font: "700 12px system-ui, sans-serif",
+          fill: new ol.style.Fill({ color: "#fff" }),
+          textAlign: "center",
+          textBaseline: "middle",
+        }) : undefined,
+      });
+    });
+  },
+});
+
+function showCafeNodes(colorsByNode) {
+  cafeMapSource.clear();
+  colorsByNode.forEach((colors, node) => {
+    cafeMapSource.addFeature(new ol.Feature({
+      geometry: new ol.geom.Point(node.coordinate),
+      node,
+      colors: Array.isArray(colors) ? colors : [colors],
+    }));
+  });
+}
+
 function boundsFor(coordinates) {
   return coordinates.reduce((extent, coordinate) => [
     Math.min(extent[0], coordinate[0]),
@@ -350,7 +453,7 @@ const routeLayer = new ol.layer.Vector({
 
 const map = new ol.Map({
   target: "map",
-  layers: [buildingLayer, roadLayer, arrowLayer, allOrdersLayer, nearestLayer, twoOptLayer, nodeLayer, routeLayer],
+  layers: [buildingLayer, roadLayer, arrowLayer, allOrdersLayer, nearestLayer, twoOptLayer, nodeLayer, routeLayer, cafeMapLayer],
   view: new ol.View({
     projection,
     center: ol.extent.getCenter(mapExtent),
@@ -390,6 +493,40 @@ function updateRoute() {
 fromSelect.addEventListener("change", updateRoute);
 toSelect.addEventListener("change", updateRoute);
 updateRoute();
+
+document.getElementById("find-cafe").addEventListener("click", () => {
+  const scores = singleCafeScores();
+  fillCafeTable(document.getElementById("cafe-locations"), scores);
+
+  const bestAverage = scores[0].cafeNode;
+  const bestWorst = scores.reduce((best, score) =>
+    score.worstDistance < best.worstDistance ? score : best
+  ).cafeNode;
+  const colors = new Map();
+  colors.set(bestAverage, ["#16a34a"]);
+  colors.set(bestWorst, [...(colors.get(bestWorst) || []), "#9333ea"]);
+  const currentCafe = nodes.find((node) => node.letter === "Μ");
+  colors.set(currentCafe, [...(colors.get(currentCafe) || []), "#f97316"]);
+  showCafeNodes(colors);
+});
+
+document.getElementById("find-second-cafe").addEventListener("click", () => {
+  const scores = secondCafeScores();
+  fillCafeTable(document.getElementById("second-cafe-locations"), scores);
+
+  const existingCafe = nodes.find((node) => node.letter === "Μ");
+  const secondCafe = scores[0].cafeNode;
+  const assignedCafes = new Map();
+  nodes.forEach((node) => {
+    assignedCafes.set(
+      node,
+      cafeDistanceTo(node, existingCafe) <= cafeDistanceTo(node, secondCafe)
+        ? "#f97316"
+        : "#9333ea"
+    );
+  });
+  showCafeNodes(assignedCafes);
+});
 
 const coffeeStartSelect = document.getElementById("coffee-start");
 const coffeeStopOptions = document.getElementById("coffee-stop-options");
