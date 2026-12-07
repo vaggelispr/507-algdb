@@ -56,6 +56,7 @@
     .coffee-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .coffee-actions button { padding: 0.55rem 0.75rem; border: 0; border-radius: 0.35rem; color: #fff; background: #2457a7; font: inherit; cursor: pointer; }
     .coffee-actions button:hover { background: #173f82; }
+    #two-opt-message { flex-basis: 100%; margin: 0; line-height: 1.5; }
     #coffee-summary, #coffee-message { margin: 0; line-height: 1.5; }
     #coffee-summary { align-self: center; }
     #coffee-message { color: #9a3412; }
@@ -118,6 +119,8 @@
         <div class="coffee-actions">
           <button id="all-orders" type="button">Όλες οι σειρές</button>
           <button id="nearest-neighbor" type="button">Πλησιέστερος γείτονας</button>
+          <button id="two-opt" type="button">Διόρθωση (2-opt)</button>
+          <p id="two-opt-message" role="status" aria-live="polite"></p>
         </div>
         <p id="coffee-summary" role="status" aria-live="polite"></p>
       </div>
@@ -134,10 +137,21 @@
           <tbody>
             <tr id="all-orders-row"><td>Όλες οι σειρές</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
             <tr id="nearest-row"><td>Πλησιέστερος γείτονας</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr id="two-opt-row"><td>Διόρθωση (2-opt)</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
           </tbody>
         </table>
       </div>
       <p id="coffee-comparison">Εκτέλεσε και τις δύο μεθόδους για να συγκρίνεις τους γύρους.</p>
+    </section>
+
+    <section class="data-section">
+      <h2>Βήματα της διόρθωσης</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Γύρος δοκιμών</th><th>Δοκιμές</th><th>Κομμάτια που βγήκαν</th><th>Κέρδος (m)</th><th>Νέος γύρος</th><th>Μήκος (m)</th></tr></thead>
+          <tbody id="two-opt-steps"></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="data-section">

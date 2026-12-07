@@ -56,11 +56,19 @@ let coffeeStopNodes = new Set();
 let coffeeRuns = new Map();
 let allOrdersTour = null;
 let nearestTour = null;
+let twoOptTour = null;
 
 function formatNumber(number, decimals = 2) {
   return number.toLocaleString("el-GR", {
     minimumFractionDigits: 0,
     maximumFractionDigits: decimals,
+  });
+}
+
+function formatOneDecimal(number) {
+  return number.toLocaleString("el-GR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
   });
 }
 
@@ -287,6 +295,7 @@ const arrowLayer = new ol.layer.Vector({
 
 const allOrdersSource = new ol.source.Vector();
 const nearestSource = new ol.source.Vector();
+const twoOptSource = new ol.source.Vector();
 const allOrdersLayer = new ol.layer.Vector({
   source: allOrdersSource,
   style: new ol.style.Style({
@@ -297,6 +306,12 @@ const nearestLayer = new ol.layer.Vector({
   source: nearestSource,
   style: new ol.style.Style({
     stroke: new ol.style.Stroke({ color: "#f97316", width: 5, lineDash: [8, 6] }),
+  }),
+});
+const twoOptLayer = new ol.layer.Vector({
+  source: twoOptSource,
+  style: new ol.style.Style({
+    stroke: new ol.style.Stroke({ color: "#9333ea", width: 8 }),
   }),
 });
 
@@ -335,7 +350,7 @@ const routeLayer = new ol.layer.Vector({
 
 const map = new ol.Map({
   target: "map",
-  layers: [buildingLayer, roadLayer, arrowLayer, allOrdersLayer, nearestLayer, nodeLayer, routeLayer],
+  layers: [buildingLayer, roadLayer, arrowLayer, allOrdersLayer, nearestLayer, twoOptLayer, nodeLayer, routeLayer],
   view: new ol.View({
     projection,
     center: ol.extent.getCenter(mapExtent),
@@ -382,6 +397,9 @@ const coffeeSummary = document.getElementById("coffee-summary");
 const coffeeMessage = document.getElementById("coffee-message");
 const allOrdersRow = document.getElementById("all-orders-row");
 const nearestRow = document.getElementById("nearest-row");
+const twoOptRow = document.getElementById("two-opt-row");
+const twoOptMessage = document.getElementById("two-opt-message");
+const twoOptSteps = document.getElementById("two-opt-steps");
 const distanceTable = document.getElementById("coffee-distance-table");
 const stopCheckboxes = [];
 
@@ -488,11 +506,16 @@ function updateCoffeeSelection() {
 
   allOrdersTour = null;
   nearestTour = null;
+  twoOptTour = null;
   allOrdersSource.clear();
   nearestSource.clear();
+  twoOptSource.clear();
   coffeeMessage.textContent = "";
+  twoOptMessage.textContent = "";
+  twoOptSteps.replaceChildren();
   updateTourRow(allOrdersRow, "Όλες οι σειρές", "—", "—", "—", "—");
   updateTourRow(nearestRow, "Πλησιέστερος γείτονας", "—", "—", "—", "—");
+  updateTourRow(twoOptRow, "Διόρθωση (2-opt)", "—", "—", "—", "—");
   updateCoffeeComparison();
   coffeeSummary.textContent = `${stops.length} στάσεις · ${formatNumber(factorial(stops.length), 0)} δυνατές σειρές`;
   updateDistanceTable(points);
@@ -635,7 +658,107 @@ function runNearestNeighbor() {
   updateCoffeeComparison();
 }
 
+function addTwoOptStep(values) {
+  addTableRow(twoOptSteps, values);
+}
+
+function tourDistance(order) {
+  let totalDistance = 0;
+  for (let index = 1; index < order.length; index += 1) {
+    const legDistance = coffeeRuns.get(order[index - 1]).distances.get(order[index]);
+    if (!Number.isFinite(legDistance)) return Infinity;
+    totalDistance += legDistance;
+  }
+  return totalDistance;
+}
+
+function runTwoOpt() {
+  if (!nearestTour) runNearestNeighbor();
+  if (!nearestTour) {
+    twoOptTour = null;
+    twoOptSource.clear();
+    twoOptSteps.replaceChildren();
+    twoOptMessage.textContent = "Δεν υπάρχει κλειστός γύρος του πλησιέστερου γείτονα για διόρθωση.";
+    updateTourRow(twoOptRow, "Διόρθωση (2-opt)", "Δεν υπάρχει κλειστός γύρος", "∞", "0", "—");
+    return;
+  }
+
+  const startTime = performance.now();
+  let currentOrder = [...nearestTour.order];
+  let currentDistance = tourDistance(currentOrder);
+  let totalTested = 0;
+  let round = 0;
+  twoOptSteps.replaceChildren();
+
+  while (true) {
+    round += 1;
+    let testedThisRound = 0;
+    let bestOrder = null;
+    let bestDistance = currentDistance;
+    let removedPieces = "";
+
+    for (let first = 1; first <= currentOrder.length - 2; first += 1) {
+      for (let last = first + 1; last <= currentOrder.length - 2; last += 1) {
+        if (first === 1 && last === currentOrder.length - 2) continue;
+
+        testedThisRound += 1;
+        const candidateOrder = [
+          ...currentOrder.slice(0, first),
+          ...currentOrder.slice(first, last + 1).reverse(),
+          ...currentOrder.slice(last + 1),
+        ];
+        const candidateDistance = tourDistance(candidateOrder);
+        if (candidateDistance < bestDistance) {
+          bestOrder = candidateOrder;
+          bestDistance = candidateDistance;
+          removedPieces = `${currentOrder[first - 1].letter} → ${currentOrder[first].letter} και ${currentOrder[last].letter} → ${currentOrder[last + 1].letter}`;
+        }
+      }
+    }
+
+    totalTested += testedThisRound;
+    if (!bestOrder) {
+      addTwoOptStep([
+        formatNumber(round, 0),
+        formatNumber(testedThisRound, 0),
+        "καμία αλλαγή δεν κερδίζει, τέλος",
+        formatOneDecimal(0),
+        tourOrderLabel(currentOrder),
+        formatOneDecimal(currentDistance),
+      ]);
+      break;
+    }
+
+    const gain = currentDistance - bestDistance;
+    currentOrder = bestOrder;
+    currentDistance = bestDistance;
+    addTwoOptStep([
+      formatNumber(round, 0),
+      formatNumber(testedThisRound, 0),
+      removedPieces,
+      formatOneDecimal(gain),
+      tourOrderLabel(currentOrder),
+      formatOneDecimal(currentDistance),
+    ]);
+  }
+
+  const elapsed = performance.now() - startTime;
+  twoOptTour = { order: currentOrder, distance: currentDistance, elapsed };
+  drawTour(twoOptSource, twoOptTour);
+  updateTourRow(
+    twoOptRow,
+    "Διόρθωση (2-opt)",
+    tourOrderLabel(twoOptTour.order),
+    formatOneDecimal(twoOptTour.distance),
+    formatNumber(totalTested, 0),
+    `${formatNumber(elapsed, 2)} ms`
+  );
+  const gain = nearestTour.distance - twoOptTour.distance;
+  twoOptMessage.textContent = `Από ${formatOneDecimal(nearestTour.distance)} m σε ${formatOneDecimal(twoOptTour.distance)} m · κέρδος ${formatOneDecimal(gain)} m · ${formatNumber(totalTested, 0)} δοκιμές.`;
+}
+
 coffeeStartSelect.addEventListener("change", updateCoffeeSelection);
 document.getElementById("all-orders").addEventListener("click", runAllOrders);
 document.getElementById("nearest-neighbor").addEventListener("click", runNearestNeighbor);
+document.getElementById("two-opt").addEventListener("click", runTwoOpt);
 updateCoffeeSelection();
